@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RévisionIA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root {
+  --bg: #0f0f13;
+  --card: #18181f;
+  --card2: #1e1e28;
+  --border: #2a2a35;
+  --text: #eeeef2;
+  --muted: #7878a0;
+  --c0: #f97316; --c1: #22d3ee; --c2: #a3e635; --c3: #f472b6; --c4: #c084fc;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.screen{display:none;min-height:100vh}
+.screen.on{display:flex;flex-direction:column}
+#s-home{align-items:center;justify-content:flex-start;padding:32px 16px 56px}
+.home-inner{width:100%;max-width:640px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:6px}
+.logo-icon{width:50px;height:50px;background:linear-gradient(135deg,var(--c0),var(--c3));border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;flex-shrink:0}
+.logo-txt{font-family:'Syne',sans-serif;font-size:1.75rem;font-weight:800;letter-spacing:-.5px}
+.logo-txt em{color:var(--c0);font-style:normal}
+.tagline{text-align:center;color:var(--muted);font-size:.88rem;margin-bottom:28px;line-height:1.6}
+.input-toggle{display:flex;gap:5px;background:var(--card);padding:4px;border-radius:12px;border:1px solid var(--border);margin-bottom:18px}
+.toggle-btn{flex:1;padding:9px 12px;border-radius:9px;border:none;background:transparent;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:.82rem;font-weight:600;cursor:pointer;transition:all .2s;text-align:center}
+.toggle-btn.on{color:#000;background:var(--c0);box-shadow:0 2px 10px rgba(249,115,22,.35)}
+.toggle-btn:hover:not(.on){color:var(--text)}
+.input-pane{display:none}
+.input-pane.on{display:block}
+.field-lbl{font-size:.74rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.9px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.lbl-dot{width:6px;height:6px;border-radius:50%;background:var(--c0)}
+textarea{width:100%;background:var(--card);border:1.5px solid var(--border);border-radius:14px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:.93rem;padding:14px 16px;outline:none;resize:vertical;min-height:220px;line-height:1.65;transition:border-color .2s;display:block}
+textarea:focus{border-color:var(--c0)}
+::placeholder{color:var(--muted);opacity:.6}
+.drop-zone{border:2px dashed var(--border);border-radius:16px;padding:32px 20px;text-align:center;cursor:pointer;transition:all .2s;position:relative;background:var(--card);margin-bottom:14px}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--c0);background:rgba(249,115,22,.05)}
+.drop-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.drop-icon{font-size:2rem;margin-bottom:10px}
+.drop-title{font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;margin-bottom:6px}
+.drop-sub{font-size:.8rem;color:var(--muted);line-height:1.5}
+.drop-types{display:flex;gap:7px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+.type-badge{background:var(--card2);border:1px solid var(--border);border-radius:100px;padding:3px 12px;font-size:.74rem;font-weight:600;color:var(--muted)}
+.img-preview-wrap{position:relative;margin-bottom:14px;border-radius:14px;overflow:hidden;border:1px solid var(--border);display:none}
+.img-preview-wrap img{width:100%;max-height:280px;object-fit:contain;display:block;background:#111}
+.img-remove{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.7);border:1px solid var(--border);color:var(--text);border-radius:100px;padding:4px 12px;font-size:.75rem;font-weight:600;cursor:pointer;transition:all .2s}
+.img-remove:hover{background:rgba(239,68,68,.3);border-color:#ef4444}
+.ocr-box{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px 20px;margin-bottom:14px;display:none}
+.ocr-header{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ocr-spinner{width:20px;height:20px;border-radius:50%;border:2.5px solid var(--border);border-top-color:var(--c0);animation:spin .9s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ocr-label{font-size:.86rem;font-weight:600}
+.ocr-status{font-size:.78rem;color:var(--muted);margin-top:2px}
+.prog-track{height:5px;background:var(--border);border-radius:10px;overflow:hidden}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--c0),var(--c3));border-radius:10px;transition:width .3s;width:0%}
+.extracted-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:8px}
+.extracted-badge{background:rgba(163,230,53,.1);color:var(--c2);border:1px solid rgba(163,230,53,.2);border-radius:100px;padding:4px 12px;font-size:.74rem;font-weight:700}
+.btn-clear-file{background:var(--card2);border:1px solid var(--border);color:var(--muted);border-radius:100px;padding:5px 12px;font-size:.74rem;font-weight:600;cursor:pointer;transition:all .2s}
+.btn-clear-file:hover{color:var(--text);border-color:#444}
+.btn-gen{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:14px;padding:16px;border-radius:14px;border:none;font-family:'DM Sans',sans-serif;font-size:1rem;font-weight:600;cursor:pointer;background:linear-gradient(135deg,var(--c0),#e8590c);color:#fff;box-shadow:0 4px 24px rgba(249,115,22,.35);transition:opacity .2s,transform .1s}
+.btn-gen:hover:not(:disabled){opacity:.9}
+.btn-gen:active{transform:scale(.98)}
+.btn-gen:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.warn{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#fca5a5;border-radius:10px;padding:11px 14px;font-size:.84rem;margin-top:12px;line-height:1.5;display:none}
+#s-result{padding:0}
+.res-top{padding:18px 16px 0;max-width:740px;margin:0 auto;width:100%}
+.res-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;gap:10px;flex-wrap:wrap}
+.logo-sm{display:flex;align-items:center;gap:9px}
+.logo-sm .logo-icon{width:34px;height:34px;font-size:1rem;border-radius:10px}
+.logo-sm .logo-txt{font-size:1.05rem}
+.btn-back{background:var(--card);border:1.5px solid var(--border);color:var(--muted);border-radius:100px;padding:7px 16px;font-family:'DM Sans',sans-serif;font-size:.8rem;font-weight:600;cursor:pointer;transition:all .2s}
+.btn-back:hover{color:var(--text);border-color:#444}
+.mode-tabs{display:flex;gap:5px;background:var(--card);padding:5px;border-radius:14px;border:1px solid var(--border);flex-wrap:wrap}
+.m-tab{flex:1;min-width:84px;padding:10px 11px;border-radius:10px;border:none;background:transparent;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:.82rem;font-weight:600;cursor:pointer;transition:all .2s;text-align:center;white-space:nowrap}
+.m-tab:hover{color:var(--text)}
+.m-tab.on{color:#000;background:var(--c0);box-shadow:0 2px 12px rgba(249,115,22,.4)}
+.res-body{padding:20px 16px 64px;max-width:740px;margin:0 auto;width:100%}
+.panel{display:none}.panel.on{display:block}
+.section-block{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:12px;position:relative;overflow:hidden}
+.section-block::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:4px 0 0 4px}
+.sb0::before{background:var(--c0)}.sb1::before{background:var(--c1)}.sb2::before{background:var(--c2)}.sb3::before{background:var(--c3)}.sb4::before{background:var(--c4)}
+.sb-head{display:flex;align-items:center;gap:9px;margin-bottom:12px}
+.sb-num{width:26px;height:26px;border-radius:7px;font-size:.72rem;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.sn0{background:rgba(249,115,22,.15);color:var(--c0)}.sn1{background:rgba(34,211,238,.15);color:var(--c1)}.sn2{background:rgba(163,230,53,.15);color:var(--c2)}.sn3{background:rgba(244,114,182,.15);color:var(--c3)}.sn4{background:rgba(192,132,252,.15);color:var(--c4)}
+.sb-title{font-family:'Syne',sans-serif;font-size:.95rem;font-weight:700}
+.sb-lines{display:flex;flex-direction:column;gap:6px}
+.sb-line{font-size:.86rem;color:#c0c0d8;line-height:1.6;padding-left:4px}
+.def-item{background:var(--card2);border-radius:10px;padding:10px 13px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.def-term{font-family:'Syne',sans-serif;font-size:.83rem;font-weight:700;flex-shrink:0}
+.def-sep{color:var(--muted);flex-shrink:0}
+.def-val{font-size:.82rem;color:#b8b8d0;line-height:1.5;flex:1;min-width:120px}
+.date-row{display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:start;padding:7px 0;border-bottom:1px solid var(--border)}
+.date-row:last-child{border-bottom:none}
+.date-yr{font-family:'Syne',sans-serif;font-size:.82rem;font-weight:700;padding-top:1px}
+.date-evt{font-size:.84rem;color:#c0c0d8;line-height:1.5}
+.pills{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
+.pill{background:var(--card2);border:1px solid var(--border);border-radius:100px;padding:5px 13px;font-size:.79rem;font-weight:500}
+.fc-prog{height:3px;background:var(--border);border-radius:10px;margin-bottom:20px;overflow:hidden}
+.fc-bar{height:100%;background:linear-gradient(90deg,var(--c0),var(--c3));border-radius:10px;transition:width .3s}
+.fc-wrap{perspective:1200px;margin:0 auto 22px;max-width:500px}
+.flashcard{width:100%;aspect-ratio:16/10;position:relative;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.4,0,.2,1);cursor:pointer;user-select:none}
+.flashcard.flipped{transform:rotateY(180deg)}
+.card-face{position:absolute;inset:0;backface-visibility:hidden;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;border:1.5px solid var(--border)}
+.card-front{background:linear-gradient(135deg,#18181f,#1e1e2e);border-color:rgba(249,115,22,.3)}
+.card-back{background:linear-gradient(135deg,#1a1e28,#1e2230);transform:rotateY(180deg);border-color:rgba(34,211,238,.3)}
+.card-badge{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;padding:3px 12px;border-radius:100px}
+.card-front .card-badge{background:rgba(249,115,22,.15);color:var(--c0)}
+.card-back .card-badge{background:rgba(34,211,238,.15);color:var(--c1)}
+.card-term{font-family:'Syne',sans-serif;font-size:clamp(1.1rem,4vw,1.65rem);font-weight:700;line-height:1.3}
+.card-def{font-size:clamp(.83rem,2.5vw,.97rem);color:#c0c0d8;line-height:1.6}
+.card-hint{font-size:.7rem;color:var(--muted);margin-top:10px}
+.fc-nav{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.btn-fc{background:var(--card);border:1.5px solid var(--border);color:var(--text);border-radius:12px;padding:10px 20px;font-family:'DM Sans',sans-serif;font-size:.86rem;font-weight:600;cursor:pointer;transition:all .2s}
+.btn-fc:hover:not(:disabled){border-color:var(--c0);color:var(--c0)}
+.btn-fc:disabled{opacity:.3;cursor:not-allowed}
+.btn-flip{background:linear-gradient(135deg,var(--c1),#0ea5e9);color:#000;border:none;box-shadow:0 2px 14px rgba(34,211,238,.3)}
+.btn-flip:hover{opacity:.88;color:#000}
+.fc-ctr{font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;color:var(--muted);min-width:62px;text-align:center}
+.no-content{text-align:center;padding:40px 20px;color:var(--muted);font-size:.88rem;line-height:1.7;background:var(--card);border-radius:16px;border:1px solid var(--border)}
+.qz-meta{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:10px}
+.qz-prog-txt{font-size:.8rem;color:var(--muted);font-weight:600}
+.qz-score{font-size:.8rem;font-weight:700;padding:5px 14px;border-radius:100px;background:rgba(163,230,53,.1);color:var(--c2);border:1px solid rgba(163,230,53,.2)}
+.qz-bar-wrap{height:4px;background:var(--border);border-radius:10px;margin-bottom:22px;overflow:hidden}
+.qz-bar{height:100%;background:linear-gradient(90deg,var(--c0),var(--c3));border-radius:10px;transition:width .3s}
+.q-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:22px;margin-bottom:14px}
+.q-num{font-size:.72rem;font-weight:700;color:var(--c0);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px}
+.q-txt{font-family:'Syne',sans-serif;font-size:clamp(.97rem,3vw,1.12rem);font-weight:700;line-height:1.4}
+.ans-grid{display:grid;gap:9px}
+.ans-btn{background:var(--card2);border:1.5px solid var(--border);border-radius:12px;padding:13px 15px;text-align:left;color:var(--text);font-family:'DM Sans',sans-serif;font-size:.86rem;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:11px;line-height:1.4}
+.ans-btn:hover:not(:disabled):not(.ok):not(.ko){border-color:var(--c0);background:rgba(249,115,22,.06)}
+.ans-btn:disabled{cursor:default}
+.ans-btn.ok{border-color:var(--c2);background:rgba(163,230,53,.08);color:var(--c2)}
+.ans-btn.ko{border-color:#ef4444;background:rgba(239,68,68,.08);color:#f87171}
+.ans-letter{width:28px;height:28px;border-radius:7px;background:rgba(255,255,255,.05);border:1px solid var(--border);font-size:.74rem;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
+.ans-btn.ok .ans-letter{background:rgba(163,230,53,.2);border-color:var(--c2);color:var(--c2)}
+.ans-btn.ko .ans-letter{background:rgba(239,68,68,.2);border-color:#ef4444;color:#f87171}
+.q-fb{padding:11px 14px;border-radius:12px;font-size:.84rem;font-weight:500;margin:12px 0;display:none;align-items:center;gap:9px;line-height:1.5}
+.q-fb.show{display:flex}
+.q-fb.ok{background:rgba(163,230,53,.1);color:var(--c2)}
+.q-fb.ko{background:rgba(239,68,68,.08);color:#f87171}
+.btn-qnext{display:none;width:100%;padding:14px;border-radius:14px;background:linear-gradient(135deg,var(--c0),#e8590c);border:none;color:#fff;font-family:'DM Sans',sans-serif;font-size:.95rem;font-weight:600;cursor:pointer;transition:opacity .2s;box-shadow:0 3px 18px rgba(249,115,22,.3)}
+.btn-qnext.show{display:block}
+.btn-qnext:hover{opacity:.9}
+.final-wrap{display:none}
+.score-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:36px 24px;text-align:center;margin-bottom:14px}
+.score-ring{width:108px;height:108px;border-radius:50%;margin:0 auto 18px;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-size:1.85rem;font-weight:800;position:relative}
+.score-ring::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--c0) var(--pct,0%),var(--border) 0);-webkit-mask:radial-gradient(farthest-side,transparent 70%,black 71%);mask:radial-gradient(farthest-side,transparent 70%,black 71%)}
+.final-lbl{font-family:'Syne',sans-serif;font-size:1.35rem;font-weight:800;margin-bottom:5px}
+.final-sub{color:var(--muted);font-size:.86rem;margin-bottom:22px}
+.stat-row{display:flex;justify-content:center;gap:24px;flex-wrap:wrap}
+.stat-n{font-family:'Syne',sans-serif;font-size:1.5rem;font-weight:800}
+.stat-l{font-size:.74rem;color:var(--muted);margin-top:2px}
+.g{color:var(--c2)}.r{color:#f87171}
+.btn-retry{width:100%;padding:14px;border-radius:14px;background:var(--card);border:1.5px solid var(--border);color:var(--text);font-family:'DM Sans',sans-serif;font-size:.95rem;font-weight:600;cursor:pointer;transition:all .2s;margin-top:10px}
+.btn-retry:hover{border-color:var(--c0);color:var(--c0)}
+@media(max-width:480px){
+  .m-tab{font-size:.75rem;padding:8px 7px}
+  .card-face{padding:16px 12px}
+  .q-card{padding:16px 14px}
+  textarea{min-height:170px}
+  .date-row{grid-template-columns:70px 1fr}
+}
+</style>
+</head>
+<body>
+<div id="s-home" class="screen on">
+  <div class="home-inner">
+    <div class="logo">
+      <div class="logo-icon">✨</div>
+      <div class="logo-txt">Révision<em>IA</em></div>
+    </div>
+    <p class="tagline">Colle ta fiche ou charge un fichier — résumé,<br>flashcards et quiz générés instantanément.</p>
+    <div class="input-toggle">
+      <button class="toggle-btn on" onclick="setInputMode('text',this)">✏️ Texte</button>
+      <button class="toggle-btn" onclick="setInputMode('file',this)">📁 Fichier (image / PDF)</button>
+    </div>
+    <div id="pane-text" class="input-pane on">
+      <div class="field-lbl"><span class="lbl-dot"></span> Ta fiche de révision</div>
+      <textarea id="fiche" placeholder="Colle ici ton cours ou tes notes…"></textarea>
+    </div>
+    <div id="pane-file" class="input-pane">
+      <div class="img-preview-wrap" id="img-preview-wrap">
+        <img id="img-preview" src="" alt="Aperçu">
+        <button class="img-remove" onclick="clearFile()">✕ Supprimer</button>
+      </div>
+      <div class="drop-zone" id="drop-zone" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+        <input type="file" id="file-input" accept=".jpg,.jpeg,.png,.webp,.pdf" onchange="handleFileInput(event)">
+        <div class="drop-icon">📂</div>
+        <div class="drop-title">Glisse ton fichier ici</div>
+        <div class="drop-sub">ou clique pour parcourir</div>
+        <div class="drop-types">
+          <span class="type-badge">JPG</span><span class="type-badge">PNG</span><span class="type-badge">WEBP</span><span class="type-badge">PDF</span>
+        </div>
+      </div>
+      <div class="ocr-box" id="ocr-box">
+        <div class="ocr-header">
+          <div class="ocr-spinner"></div>
+          <div>
+            <div class="ocr-label" id="ocr-label">Lecture en cours…</div>
+            <div class="ocr-status" id="ocr-status">Initialisation</div>
+          </div>
+        </div>
+        <div class="prog-track"><div class="prog-fill" id="prog-fill"></div></div>
+      </div>
+      <div id="extracted-wrap" style="display:none">
+        <div class="extracted-header">
+          <div class="field-lbl" style="margin:0"><span class="lbl-dot" style="background:var(--c2)"></span> Texte extrait — tu peux le corriger</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <span class="extracted-badge" id="extracted-badge">✓ Extrait</span>
+            <button class="btn-clear-file" onclick="clearFile()">✕ Changer</button>
+          </div>
+        </div>
+        <textarea id="fiche-file" style="margin-top:10px;min-height:180px" placeholder="Le texte extrait apparaîtra ici…"></textarea>
+      </div>
+    </div>
+    <button class="btn-gen" id="btn-gen" onclick="generate()">✨ Générer ma révision</button>
+    <div class="warn" id="warn"></div>
+  </div>
+</div>
+<div id="s-result" class="screen">
+  <div class="res-top">
+    <div class="res-header">
+      <div class="logo-sm">
+        <div class="logo-icon">✨</div>
+        <div class="logo-txt">Révision<em style="color:var(--c0);font-style:normal">IA</em></div>
+      </div>
+      <button class="btn-back" onclick="goHome()">← Nouvelle fiche</button>
+    </div>
+    <div class="mode-tabs">
+      <button class="m-tab on" onclick="switchMode(this,'resume')">📋 Fiche résumée</button>
+      <button class="m-tab" onclick="switchMode(this,'flashcards')">🃏 Flashcards</button>
+      <button class="m-tab" onclick="switchMode(this,'quiz')">✅ Quiz</button>
+    </div>
+  </div>
+  <div class="res-body">
+    <div id="panel-resume" class="panel on"><div id="resume-content"></div></div>
+    <div id="panel-flashcards" class="panel"><div id="fc-area"></div></div>
+    <div id="panel-quiz" class="panel">
+      <div class="qz-meta">
+        <span class="qz-prog-txt" id="q-meta">Question 1 / 8</span>
+        <span class="qz-score" id="q-score-badge">Score : 0</span>
+      </div>
+      <div class="qz-bar-wrap"><div class="qz-bar" id="qz-bar"></div></div>
+      <div id="q-card" class="q-card">
+        <div class="q-num" id="q-num">Question 1</div>
+        <div class="q-txt" id="q-txt"></div>
+      </div>
+      <div class="ans-grid" id="ans-grid"></div>
+      <div class="q-fb" id="q-fb"></div>
+      <button class="btn-qnext" id="btn-qnext" onclick="nextQ()">Question suivante →</button>
+      <div class="final-wrap" id="final-wrap">
+        <div class="score-card">
+          <div class="score-ring" id="score-ring"><span id="score-pct">0%</span></div>
+          <div class="final-lbl" id="final-lbl">—</div>
+          <div class="final-sub" id="final-sub">—</div>
+          <div class="stat-row">
+            <div><div class="stat-n g" id="st-ok">—</div><div class="stat-l">Bonnes</div></div>
+            <div><div class="stat-n r" id="st-ko">—</div><div class="stat-l">Erreurs</div></div>
+            <div><div class="stat-n" id="st-tot">—</div><div class="stat-l">Questions</div></div>
+          </div>
+        </div>
+        <button class="btn-retry" onclick="retryQuiz()">↺ Recommencer le quiz</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const $=id=>document.getElementById(id);
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+let inputMode='text';
+function setInputMode(mode,btn){inputMode=mode;document.querySelectorAll('.toggle-btn').forEach(b=>b.classList.remove('on'));btn.classList.add('on');document.querySelectorAll('.input-pane').forEach(p=>p.classList.remove('on'));$('pane-'+mode).classList.add('on')}
+function handleDragOver(e){e.preventDefault();$('drop-zone').classList.add('drag-over')}
+function handleDragLeave(e){$('drop-zone').classList.remove('drag-over')}
+function handleDrop(e){e.preventDefault();$('drop-zone').classList.remove('drag-over');const f=e.dataTransfer.files[0];if(f)processFile(f)}
+function handleFileInput(e){const f=e.target.files[0];if(f)processFile(f)}
+function clearFile(){$('img-preview-wrap').style.display='none';$('img-preview').src='';$('drop-zone').style.display='';$('ocr-box').style.display='none';$('extracted-wrap').style.display='none';$('fiche-file').value='';$('file-input').value=''}
+async function processFile(file){const ext=file.name.split('.').pop().toLowerCase();const isImage=['jpg','jpeg','png','webp'].includes(ext);const isPDF=ext==='pdf';if(!isImage&&!isPDF){showWarn('⚠️ Format non supporté.');return}$('drop-zone').style.display='none';$('extracted-wrap').style.display='none';showOCR(true);try{let text='';if(isImage){const url=URL.createObjectURL(file);$('img-preview').src=url;$('img-preview-wrap').style.display='block';text=await runOCR(file)}else{text=await extractPDF(file)}hideOCR();$('fiche-file').value=text.trim();$('extracted-badge').textContent=`✓ ${isImage?'OCR terminé':'PDF extrait'}`;$('extracted-wrap').style.display='block'}catch(e){hideOCR();$('drop-zone').style.display='';showWarn('❌ Erreur : '+e.message)}}
+async function runOCR(file){setOCRStatus('Initialisation…',0);const worker=await Tesseract.createWorker('fra+eng',1,{logger:m=>{if(m.status==='recognizing text')setOCRStatus(`Reconnaissance… ${Math.round(m.progress*100)}%`,m.progress);else if(m.status==='loading language traineddata')setOCRStatus('Chargement modèle…',0.1);else if(m.status==='initializing api')setOCRStatus('Initialisation…',0.2)}});setOCRStatus('Analyse…',0.5);const{data:{text}}=await worker.recognize(file);await worker.terminate();setOCRStatus('Terminé !',1);return text}
+function setOCRStatus(msg,prog){$('ocr-status').textContent=msg;$('prog-fill').style.width=(prog*100)+'%'}
+function showOCR(show){$('ocr-box').style.display=show?'block':'none'}
+function hideOCR(){$('ocr-box').style.display='none'}
+async function extractPDF(file){if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';setOCRStatus('Lecture PDF…',0.1);const ab=await file.arrayBuffer();const pdf=await pdfjsLib.getDocument({data:ab}).promise;let txt='';const tot=pdf.numPages;for(let i=1;i<=tot;i++){setOCRStatus(`Page ${i}/${tot}…`,i/tot);const page=await pdf.getPage(i);const c=await page.getTextContent();txt+=c.items.map(x=>x.str).join(' ')+'\n'}setOCRStatus('Terminé !',1);return txt}
+function parse(raw){const lines=raw.split('\n').map(l=>l.trim()).filter(l=>l.length>0);const sections=[],allDefs=[],allDates=[];let cur=null;const isSectionTitle=l=>{if(/^#{1,3}\s+/.test(l))return true;if(/^[A-ZÀÂÄÉÈÊËÎÏÔÙÛÜÇ\s\-–—]{4,}$/.test(l)&&!l.includes(':'))return true;if(/^\p{Emoji}/u.test(l)&&l.length<80)return true;if(/^[A-ZÀÂÄÉÈÊËÎÏÔÙÛÜÇ][^:]{0,60}:$/.test(l)&&l.length<70)return true;if(/^(I{1,3}V?|IV|VI{0,3}|IX|X{1,3})\s*[–\-—\.]\s*.{3,}/.test(l))return true;return false};const parseLine=l=>{const dr=l.match(/^(\d{4}\s*[-–]\s*\d{4})\s*[:\-–—]\s*(.+)$/);if(dr)return{type:'date',year:dr[1],event:dr[2].trim(),raw:l};const dy=l.match(/^(\d{4})\s*[:\-–—]\s*(.+)$/);if(dy)return{type:'date',year:dy[1],event:dy[2].trim(),raw:l};const dm=l.match(/^([^:—–\-]{2,60})\s*(?:::|:(?!:)|—|–)\s*(.{5,})$/);if(dm){const term=dm[1].trim().replace(/^[-•*▶►➤]\s*/,'');const val=dm[2].trim();if(term.length>1&&val.length>4)return{type:'def',term,val,raw:l}}return{type:'text',raw:l.replace(/^[-•*▶►➤]\s+/,'')}};for(const l of lines){const clean=l.replace(/^#{1,3}\s+/,'');if(isSectionTitle(l)){cur={title:clean.replace(/:$/,'').trim(),lines:[]};sections.push(cur)}else{const p=parseLine(l);if(!cur){cur={title:'Général',lines:[]};sections.push(cur)}cur.lines.push(p);if(p.type==='def')allDefs.push({term:p.term,val:p.val});if(p.type==='date')allDates.push({year:p.year,event:p.event})}}if(sections.length===0&&lines.length>0){const s={title:'Ma fiche',lines:[]};for(const l of lines){const p=parseLine(l);s.lines.push(p);if(p.type==='def')allDefs.push({term:p.term,val:p.val});if(p.type==='date')allDates.push({year:p.year,event:p.event})}sections.push(s)}return{sections,defs:allDefs,dates:allDates}}
+let parsed=null,quizData=[],qIdx=0,qScore=0,qDone=false,fcIdx=0,fcFlipped=false,fcCards=[];
+function generate(){const warn=$('warn');warn.style.display='none';let txt='';if(inputMode==='text'){txt=$('fiche').value.trim()}else{txt=$('fiche-file').value.trim();if(!txt){showWarn('⚠️ Charge d\'abord un fichier.');return}}if(txt.length<20){showWarn('⚠️ Fiche trop courte.');return}parsed=parse(txt);if(!parsed.sections.length){showWarn('⚠️ Impossible de détecter du contenu.');return}buildResume();buildFlashcards();buildQuiz();showScreen('result');document.querySelectorAll('.m-tab').forEach(t=>t.classList.remove('on'));document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));document.querySelector('.m-tab').classList.add('on');$('panel-resume').classList.add('on')}
+function showWarn(msg){const w=$('warn');w.textContent=msg;w.style.display='block'}
+function buildResume(){const cont=$('resume-content');cont.innerHTML='';parsed.sections.forEach((sec,si)=>{const ci=si%5;const defs=sec.lines.filter(l=>l.type==='def');const dates=sec.lines.filter(l=>l.type==='date');const texts=sec.lines.filter(l=>l.type==='text');let h=`<div class="sb-head"><span class="sb-num sn${ci}">${si+1}</span><span class="sb-title">${esc(sec.title)}</span></div>`;if(texts.length)h+=`<div class="sb-lines">`+texts.map(l=>`<div class="sb-line">• ${esc(l.raw)}</div>`).join('')+`</div>`;if(defs.length)h+=`<div class="sb-lines" style="margin-top:${texts.length?'10px':'0'}">`+defs.map(d=>`<div class="def-item"><span class="def-term" style="color:var(--c${ci})">${esc(d.term)}</span><span class="def-sep">→</span><span class="def-val">${esc(d.val)}</span></div>`).join('')+`</div>`;if(dates.length)h+=`<div style="margin-top:${(texts.length||defs.length)?'10px':'0'}">`+dates.map(d=>`<div class="date-row"><span class="date-yr" style="color:var(--c${ci})">${esc(d.year)}</span><span class="date-evt">${esc(d.event)}</span></div>`).join('')+`</div>`;const wrap=document.createElement('div');wrap.className=`section-block sb${ci}`;wrap.innerHTML=h;cont.appendChild(wrap)});if(parsed.defs.length>0){const cloud=document.createElement('div');cloud.style.marginTop='24px';cloud.innerHTML=`<div style="font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;margin-bottom:12px">📚 Toutes les notions <span style="color:var(--c0)">(${parsed.defs.length})</span></div><div class="pills">`+parsed.defs.map(d=>`<span class="pill">${esc(d.term)}</span>`).join('')+`</div>`;cont.appendChild(cloud)}}
+function getAllCards(){const cards=[],seen=new Set();for(const sec of parsed.sections){for(const line of sec.lines){if(line.type==='def'){const key=line.term+'§'+line.val;if(!seen.has(key)){seen.add(key);cards.push({front:line.term,back:line.val,frontLabel:'Terme',backLabel:'Définition'})}}else if(line.type==='date'){const key=line.year+'§'+line.event;if(!seen.has(key)){seen.add(key);cards.push({front:line.year,back:line.event,frontLabel:'Date',backLabel:'Événement'})}}else if(line.type==='text'){const raw=line.raw.trim();const words=raw.split(/\s+/);if(words.length>=5&&!seen.has(raw)){seen.add(raw);const cut=Math.max(2,Math.min(5,Math.ceil(words.length*0.4)));cards.push({front:words.slice(0,cut).join(' ')+'…',back:raw,frontLabel:'Compléter',backLabel:'Phrase complète'})}}}}return cards}
+function buildFlashcards(){fcCards=getAllCards();fcIdx=0;fcFlipped=false;const area=$('fc-area');area.innerHTML='';if(!fcCards.length){area.innerHTML=`<div class="no-content">😕 Aucun contenu détecté pour les flashcards.</div>`;return}area.innerHTML=`<div class="fc-prog"><div class="fc-bar" id="fc-bar"></div></div><div class="fc-wrap"><div class="flashcard" id="flashcard" onclick="flipCard()"><div class="card-face card-front"><span class="card-badge" id="fc-front-label">Question</span><div class="card-term" id="fc-term"></div><div class="card-hint">👆 Clique pour voir la réponse</div></div><div class="card-face card-back"><span class="card-badge" id="fc-back-label">Réponse</span><div class="card-def" id="fc-def"></div></div></div></div><div class="fc-nav"><button class="btn-fc" id="btn-prev" onclick="prevCard()" disabled>← Préc.</button><span class="fc-ctr" id="fc-ctr">– / –</span><button class="btn-fc btn-flip" onclick="flipCard()">↺ Retourner</button><button class="btn-fc" id="btn-next-fc" onclick="nextCard()">Suiv. →</button></div>`;renderCard()}
+function renderCard(){const c=fcCards[fcIdx],tot=fcCards.length;$('fc-term').textContent=c.front;$('fc-def').textContent=c.back;const fl=$('fc-front-label'),bl=$('fc-back-label');if(fl)fl.textContent=c.frontLabel;if(bl)bl.textContent=c.backLabel;$('fc-ctr').textContent=`${fcIdx+1} / ${tot}`;const p=$('btn-prev'),n=$('btn-next-fc');if(p)p.disabled=fcIdx===0;if(n)n.disabled=fcIdx===tot-1;const b=$('fc-bar');if(b)b.style.width=`${((fcIdx+1)/tot)*100}%`;fcFlipped=false;const fc=$('flashcard');if(fc)fc.classList.remove('flipped')}
+function flipCard(){fcFlipped=!fcFlipped;const fc=$('flashcard');if(fc)fc.classList.toggle('flipped',fcFlipped)}
+function prevCard(){if(fcIdx>0){fcIdx--;renderCard()}}
+function nextCard(){if(fcIdx<fcCards.length-1){fcIdx++;renderCard()}}
+document.addEventListener('keydown',e=>{if(!$('panel-flashcards').classList.contains('on'))return;if(e.key==='ArrowLeft')prevCard();if(e.key==='ArrowRight')nextCard();if(e.key===' '){e.preventDefault();flipCard()}});
+function buildQuiz(){quizData=[];const pool=shuffle(getAllCards());if(pool.length<2)return;const count=Math.min(8,pool.length);for(let i=0;i<count;i++){const correct=pool[i];let question;if(correct.frontLabel==='Terme')question=`Quelle est la définition de "${correct.front}" ?`;else if(correct.frontLabel==='Date')question=`Que s'est-il passé en ${correct.front} ?`;else question=`Complète la phrase : "${correct.front}"`;const distractors=shuffle(pool.filter((_,j)=>j!==i)).slice(0,3).map(c=>c.back);while(distractors.length<3)distractors.push('—');const choices=shuffle([correct.back,...distractors]);quizData.push({question,choices,correct:choices.indexOf(correct.back)})}qIdx=0;qScore=0;qDone=false}
+function initQuizUI(){if(!quizData.length){$('q-card').innerHTML=`<div class="no-content">😕 Pas assez de contenu pour un quiz.</div>`;$('ans-grid').innerHTML='';$('q-fb').className='q-fb';$('btn-qnext').className='btn-qnext';$('final-wrap').style.display='none';return}renderQ()}
+function renderQ(){const q=quizData[qIdx],tot=quizData.length;$('q-num').textContent=`Question ${qIdx+1}`;$('q-txt').textContent=q.question;$('q-meta').textContent=`Question ${qIdx+1} / ${tot}`;$('q-score-badge').textContent=`Score : ${qScore}`;$('qz-bar').style.width=`${(qIdx/tot)*100}%`;$('q-card').style.display='';$('ans-grid').style.display='';$('final-wrap').style.display='none';const grid=$('ans-grid');grid.innerHTML='';['A','B','C','D'].forEach((l,i)=>{if(!q.choices[i])return;const btn=document.createElement('button');btn.className='ans-btn';btn.innerHTML=`<span class="ans-letter">${l}</span>${esc(q.choices[i])}`;btn.onclick=()=>answerQ(i);grid.appendChild(btn)});$('q-fb').className='q-fb';$('btn-qnext').className='btn-qnext';$('btn-qnext').textContent=qIdx<quizData.length-1?'Question suivante →':'Voir mon score →';qDone=false}
+function answerQ(chosen){if(qDone)return;qDone=true;const q=quizData[qIdx],ok=chosen===q.correct;if(ok)qScore++;document.querySelectorAll('.ans-btn').forEach((b,i)=>{b.disabled=true;if(i===q.correct)b.classList.add('ok');else if(i===chosen)b.classList.add('ko')});const fb=$('q-fb');fb.className='q-fb show '+(ok?'ok':'ko');fb.textContent=ok?'✅ Bonne réponse !':`❌ La bonne réponse était : ${q.choices[q.correct]}`;$('q-score-badge').textContent=`Score : ${qScore}`;$('btn-qnext').classList.add('show')}
+function nextQ(){qIdx++;if(qIdx>=quizData.length)showFinal();else renderQ()}
+function showFinal(){const tot=quizData.length,pct=Math.round((qScore/tot)*100);$('q-card').style.display='none';$('ans-grid').style.display='none';$('q-fb').className='q-fb';$('btn-qnext').className='btn-qnext';$('qz-bar').style.width='100%';$('q-meta').textContent='Quiz terminé !';const ring=$('score-ring');ring.style.setProperty('--pct',pct+'%');$('score-pct').textContent=pct+'%';const lbl=pct>=90?'🏆 Excellent !':pct>=70?'🎉 Très bien !':pct>=50?'📚 Pas mal !':'💪 À retravailler';const sub=pct>=90?'Parfaite maîtrise — tu es prêt(e) !':pct>=70?'Bonne maîtrise, quelques points à revoir.':pct>=50?'Continue tes révisions !':'Reprends les flashcards puis recommence !';$('final-lbl').textContent=lbl;$('final-sub').textContent=sub;$('st-ok').textContent=qScore;$('st-ko').textContent=tot-qScore;$('st-tot').textContent=tot;$('final-wrap').style.display='block'}
+function retryQuiz(){buildQuiz();initQuizUI()}
+function showScreen(name){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$('s-'+name).classList.add('on')}
+function switchMode(btn,mode){document.querySelectorAll('.m-tab').forEach(t=>t.classList.remove('on'));document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));btn.classList.add('on');$('panel-'+mode).classList.add('on');if(mode==='quiz')initQuizUI()}
+function goHome(){showScreen('home')}
+</script>
+</body>
+</html>
